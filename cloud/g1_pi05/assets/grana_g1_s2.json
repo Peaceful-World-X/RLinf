@@ -1,0 +1,341 @@
+{
+  "backbone": {
+    "repo": "Qwen/Qwen3.5-0.8B",
+    "revision": "2fc06364715b967f1860aea9cf38778875588b17"
+  },
+  "dataset": {
+    "bytes": 32380620800,
+    "sha256": "6042b5b24095af656410c841141e8cceb72501df3653dde6ee164748f64a5474",
+    "uri": "oss://tipalgog/sudu/rlinf-cloud/datasets/grana_g1_s2_wbc/6042b5b24095af656410c841141e8cceb72501df3653dde6ee164748f64a5474/train.tar"
+  },
+  "objects": {
+    "base_provenance": {
+      "bytes": 723,
+      "sha256": "0cf239f87c20bee01dad27f949bd9dd1e052dacc46656727b55269be9be8aefb",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/models/g1_zip_tie_20k_rlinf_cloud/0cf239f87c20bee01dad27f949bd9dd1e052dacc46656727b55269be9be8aefb/policy-provenance.json"
+    },
+    "ossutil": {
+      "bytes": 11304833,
+      "sha256": "0970061c150262d67e2ff46045ce1237f1cbf0df4fcd9f126802a1dc7e0036bf",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/runtime/0970061c150262d67e2ff46045ce1237f1cbf0df4fcd9f126802a1dc7e0036bf/ossutil64"
+    },
+    "pi05/config.json": {
+      "bytes": 149,
+      "sha256": "9929234d5b58afe819e134bd9d76cd2ea01cdc372d7b7f295219d4939d9b6b90",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/models/g1_zip_tie_20k_rlinf_cloud/9929234d5b58afe819e134bd9d76cd2ea01cdc372d7b7f295219d4939d9b6b90/config.json"
+    },
+    "pi05/model.safetensors": {
+      "bytes": 7233650408,
+      "sha256": "7d2671f39cabdb216d7b1d935b175e3e8e89d4f33047b90204dfcd0ec67cf843",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/models/g1_zip_tie_20k_rlinf_cloud/7d2671f39cabdb216d7b1d935b175e3e8e89d4f33047b90204dfcd0ec67cf843/model.safetensors"
+    },
+    "pi05_norm": {
+      "bytes": 3820,
+      "sha256": "62f6cb5b6579e6531168d57776beed5df41b449316c1988df5a0738bbbfb29f1",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/models/g1_zip_tie_20k_rlinf_cloud/62f6cb5b6579e6531168d57776beed5df41b449316c1988df5a0738bbbfb29f1/norm_stats.json"
+    },
+    "runtime": {
+      "bytes": 4369975483,
+      "sha256": "255d95870636736921453b2093acbb34f4352b943dfd1b34ac48dd1598c4635c",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/runtime/255d95870636736921453b2093acbb34f4352b943dfd1b34ac48dd1598c4635c/runtime.tar.gz"
+    },
+    "runtime_lock": {
+      "bytes": 7125,
+      "sha256": "8c20a0a22ec54d6ef9e136dfe8bb7cafcd919c4a3c12813d190022b97db03bdb",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/runtime/8c20a0a22ec54d6ef9e136dfe8bb7cafcd919c4a3c12813d190022b97db03bdb/runtime.tar.lock.json"
+    },
+    "tokenizer": {
+      "bytes": 4264023,
+      "sha256": "8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/models/tokenizer/8986bb4f423f07f8c7f70d0dbe3526fb2316056c17bae71b1ea975e77a168fc6/paligemma_tokenizer.model"
+    }
+  },
+  "original_policy_checkpoint": "oss://tipalgog/zhunheng/Embodied_ws/ckpts/openpi_train/zh_g1_zip_tie_1677_sft_b256_40k_v1_2w/",
+  "physical_model": {
+    "metadata.json": {
+      "bytes": 9498,
+      "sha256": "f719af0c49a32149f9f61c9f65f2c8fc7f19b80179ef1a36166a81b86537a0ac",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/models/grana_g1_s2/68fba385f24452c8dadce5fcc1077a3c08b9c4c9f2f8a7c3b6c2a1abefcd2b64/metadata.json"
+    },
+    "weights.safetensors": {
+      "bytes": 110352648,
+      "sha256": "68fba385f24452c8dadce5fcc1077a3c08b9c4c9f2f8a7c3b6c2a1abefcd2b64",
+      "uri": "oss://tipalgog/sudu/rlinf-cloud/models/grana_g1_s2/68fba385f24452c8dadce5fcc1077a3c08b9c4c9f2f8a7c3b6c2a1abefcd2b64/weights.safetensors"
+    }
+  },
+  "prelabelled_tag": "grana_g1_s2_wbc",
+  "release": "g1-grana-s2-6042b5b24095af65",
+  "schema": 2,
+  "sources": [
+    {
+      "control_counts": {
+        "test": {
+          "human": 118533
+        },
+        "train": {
+          "human": 975900
+        },
+        "val": {
+          "human": 119665
+        }
+      },
+      "episodes": 1677,
+      "frames": 1214098,
+      "reason_counts": {
+        "test": {
+          "moderate_or_unconfirmed": 18173,
+          "outside_or_unknown": 85248,
+          "positive_progress": 15112
+        },
+        "train": {
+          "moderate_or_unconfirmed": 165861,
+          "outside_or_unknown": 674694,
+          "positive_progress": 135345
+        },
+        "val": {
+          "moderate_or_unconfirmed": 20389,
+          "outside_or_unknown": 82559,
+          "positive_progress": 16717
+        }
+      },
+      "scored_transitions": {
+        "test": 33285,
+        "train": 301206,
+        "val": 37106
+      },
+      "sidecar_sha256": "d1f08c045794889cc94d0bb6b42c94a5f98b75905dde6971a0dfaf4329b7d2b1",
+      "source": "20260826_0908_merged_delete14",
+      "weights": {
+        "test": {
+          "0.0": 0,
+          "0.5": 18173,
+          "1.0": 100360
+        },
+        "train": {
+          "0.0": 0,
+          "0.5": 165861,
+          "1.0": 810039
+        },
+        "val": {
+          "0.0": 0,
+          "0.5": 20389,
+          "1.0": 99276
+        }
+      }
+    },
+    {
+      "control_counts": {
+        "test": {
+          "human": 1590,
+          "policy": 1321,
+          "unknown": 4821
+        },
+        "train": {
+          "human": 14610,
+          "policy": 12278,
+          "unknown": 41943
+        },
+        "val": {
+          "human": 1900,
+          "policy": 1332,
+          "unknown": 4859
+        }
+      },
+      "episodes": 105,
+      "frames": 84654,
+      "reason_counts": {
+        "test": {
+          "moderate_or_unconfirmed": 642,
+          "outside_or_unknown": 5847,
+          "positive_progress": 449,
+          "successful_human_correction": 794
+        },
+        "train": {
+          "moderate_or_unconfirmed": 4359,
+          "outside_or_unknown": 54502,
+          "positive_progress": 3172,
+          "successful_human_correction": 6798
+        },
+        "val": {
+          "moderate_or_unconfirmed": 440,
+          "outside_or_unknown": 6633,
+          "positive_progress": 298,
+          "successful_human_correction": 720
+        }
+      },
+      "scored_transitions": {
+        "test": 3237,
+        "train": 23947,
+        "val": 2445
+      },
+      "sidecar_sha256": "cca3698ca65707f5a9261054eadf74696f584fc2bf200fc81b8946734f1e8f75",
+      "source": "zd_105_261111",
+      "weights": {
+        "test": {
+          "0.0": 0,
+          "0.5": 642,
+          "1.0": 7090
+        },
+        "train": {
+          "0.0": 0,
+          "0.5": 4359,
+          "1.0": 64472
+        },
+        "val": {
+          "0.0": 0,
+          "0.5": 440,
+          "1.0": 7651
+        }
+      }
+    },
+    {
+      "control_counts": {
+        "test": {
+          "policy": 2328,
+          "unknown": 1995
+        },
+        "train": {
+          "policy": 26118,
+          "unknown": 18048
+        },
+        "val": {
+          "policy": 1509,
+          "unknown": 2000
+        }
+      },
+      "episodes": 50,
+      "frames": 51998,
+      "reason_counts": {
+        "test": {
+          "moderate_or_unconfirmed": 1158,
+          "outside_or_unknown": 2262,
+          "positive_progress": 903
+        },
+        "train": {
+          "moderate_or_unconfirmed": 13304,
+          "outside_or_unknown": 20166,
+          "positive_progress": 10696
+        },
+        "val": {
+          "moderate_or_unconfirmed": 693,
+          "outside_or_unknown": 2252,
+          "positive_progress": 564
+        }
+      },
+      "scored_transitions": {
+        "test": 2601,
+        "train": 30385,
+        "val": 1852
+      },
+      "sidecar_sha256": "76bb6f427a36a0c57c0171fb73c7d6dbb7afe021b45f110a33b70d1a166fac1c",
+      "source": "zd_50_261120",
+      "weights": {
+        "test": {
+          "0.0": 0,
+          "0.5": 1158,
+          "1.0": 3165
+        },
+        "train": {
+          "0.0": 0,
+          "0.5": 13304,
+          "1.0": 30862
+        },
+        "val": {
+          "0.0": 0,
+          "0.5": 693,
+          "1.0": 2816
+        }
+      }
+    },
+    {
+      "control_counts": {
+        "test": {
+          "policy": 3071,
+          "unknown": 3888
+        },
+        "train": {
+          "human": 5733,
+          "policy": 21662,
+          "unknown": 32430
+        },
+        "val": {
+          "human": 256,
+          "policy": 3291,
+          "unknown": 4067
+        }
+      },
+      "episodes": 89,
+      "frames": 74398,
+      "reason_counts": {
+        "test": {
+          "moderate_or_unconfirmed": 1204,
+          "outside_or_unknown": 4685,
+          "positive_progress": 1016,
+          "reviewed_failed_attempt": 54
+        },
+        "train": {
+          "moderate_or_unconfirmed": 8618,
+          "outside_or_unknown": 42470,
+          "positive_progress": 6566,
+          "successful_human_correction": 2171
+        },
+        "val": {
+          "moderate_or_unconfirmed": 1536,
+          "outside_or_unknown": 4591,
+          "positive_progress": 1271,
+          "successful_human_correction": 216
+        }
+      },
+      "scored_transitions": {
+        "test": 3710,
+        "train": 27943,
+        "val": 4480
+      },
+      "sidecar_sha256": "57cc877ffd0cb05a588f1cd428160a189e027243b9ce60a99a60008f58ba1c36",
+      "source": "zd_89_261027",
+      "weights": {
+        "test": {
+          "0.0": 54,
+          "0.5": 1204,
+          "1.0": 5701
+        },
+        "train": {
+          "0.0": 0,
+          "0.5": 8618,
+          "1.0": 51207
+        },
+        "val": {
+          "0.0": 0,
+          "0.5": 1536,
+          "1.0": 6078
+        }
+      }
+    }
+  ],
+  "thresholds": {
+    "human": [
+      0.0035,
+      -0.0013
+    ],
+    "policy": [
+      0.005,
+      -0.002
+    ]
+  },
+  "training": {
+    "global_batch": 256,
+    "micro_batch": 2,
+    "policy_steps": 10000,
+    "source_weights": [
+      3,
+      1,
+      1,
+      1
+    ],
+    "splits": [
+      1537,
+      192,
+      192
+    ]
+  }
+}

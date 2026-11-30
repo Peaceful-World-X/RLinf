@@ -12,3 +12,14 @@ export OSS_CONFIG CLOUD_WORK GPU_COUNT JOB_MODE ALGORITHM RUN_ID RELEASE_MANIFES
 export OSSUTIL
 OSSUTIL="$(python3 prepare_ossutil.py)"
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 WANDB_MODE=offline PYTHONUNBUFFERED=1
+
+if [[ "$ALGORITHM" == grana ]]; then
+  if [[ -n "${WANDB_API_KEY:-}" ]] || { [[ -r "$HOME/.netrc" ]] && grep -q "machine api.wandb.ai" "$HOME/.netrc"; }; then
+    export WANDB_MODE=online
+  elif [[ -s /input/workspace/.secrets/wandb-api-key ]]; then
+    WANDB_API_KEY=$(</input/workspace/.secrets/wandb-api-key)
+    export WANDB_API_KEY WANDB_MODE=online
+  else
+    echo "W&B credentials unavailable. Grana loss and checkpoints will be logged to OSS." >&2
+  fi
+fi

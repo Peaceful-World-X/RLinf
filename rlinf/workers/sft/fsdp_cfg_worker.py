@@ -146,7 +146,6 @@ class FSDPCfgWorker(FSDPSftWorker):
 
         data_cfg = self.cfg.get("data", {})
         openpi_cfg = self.cfg.actor.model.openpi
-        advantage_tag = data_cfg.get("advantage_tag", None)
 
         datasets_config = data_cfg.get("train_data_paths", [])
         if not datasets_config:
@@ -214,22 +213,11 @@ class FSDPCfgWorker(FSDPSftWorker):
                 base_dataset, transforms_list
             )
 
-            advantages_lookup = self._load_advantages_lookup(data_path, advantage_tag)
-            if self._rank == 0:
-                adv_filename = (
-                    f"advantages_{advantage_tag}.parquet"
-                    if advantage_tag
-                    else "advantages.parquet"
-                )
-                self.log_info(
-                    f"Loaded advantages from "
-                    f"meta/{adv_filename} ({len(advantages_lookup)} entries)"
-                )
-
-            final_dataset = AdvantagePreservingDataset(
-                base_dataset=base_dataset,
-                transformed_dataset=transformed_dataset,
-                advantages_lookup=advantages_lookup,
+            final_dataset = self._attach_labels(
+                base_dataset,
+                transformed_dataset,
+                data_path,
+                config.model.action_horizon,
             )
 
             datasets_with_weights.append((final_dataset, weight))
@@ -251,8 +239,21 @@ class FSDPCfgWorker(FSDPSftWorker):
             combined_dataset, config, openpi_data_loader
         )
 
-        data_loader = CFGDataLoaderImpl(data_config, torch_data_loader)
+        data_loader = self.loader_type(data_config, torch_data_loader)
         return data_loader, data_loader.data_config()
+
+    loader_type = staticmethod(CFGDataLoaderImpl)
+    sampler_type = staticmethod(torch.utils.data.distributed.DistributedSampler)
+    require_rank_sampler = False
+
+    def _attach_labels(self, base, transformed, path, horizon):
+        tag = self.cfg.data.get("advantage_tag")
+        lookup = self._load_advantages_lookup(path, tag)
+        if self._rank == 0:
+            self.log_info(
+                f"Loaded {len(lookup)} advantage labels from {path}, tag={tag}"
+            )
+        return AdvantagePreservingDataset(base, transformed, lookup)
 
     @staticmethod
     def _build_model_transforms(data_config: Any) -> list:
@@ -319,8 +320,8 @@ class FSDPCfgWorker(FSDPSftWorker):
         batch_size = config.batch_size
         sampler = None
 
-        if torch.distributed.is_initialized():
-            sampler = torch.utils.data.distributed.DistributedSampler(
+        if self.require_rank_sampler or torch.distributed.is_initialized():
+            sampler = self.sampler_type(
                 dataset,
                 num_replicas=self._world_size,
                 rank=self._rank,
@@ -343,7 +344,9 @@ class FSDPCfgWorker(FSDPSftWorker):
             num_workers=num_workers,
             pin_memory=True,
             prefetch_factor=4 if num_workers > 0 else None,
-            persistent_workers=num_workers > 0,
+            persistent_workers=num_workers > 0
+            and data_cfg.get("persistent_workers", True),
+            generator=getattr(self, "_loader_generator", None),
         )
 
     def run_training(self):

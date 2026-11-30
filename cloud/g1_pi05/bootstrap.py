@@ -27,7 +27,7 @@ def main():
         raise ValueError("Unknown release schema")
     objects = spec["objects"]
     alg = os.environ["ALGORITHM"]
-    if alg not in ("recap", "steam") or os.environ["JOB_MODE"] not in (
+    if alg not in ("recap", "steam", "grana") or os.environ["JOB_MODE"] not in (
         "policy",
         "env-only",
         "smoke",
@@ -51,7 +51,7 @@ def main():
     # Each required CFG base file has its own immutable OSS URI and digest.
     for filename in ("model.safetensors", "config.json"):
         get("pi05/" + filename, home / "models/pi05" / filename)
-    for key in (() if os.environ["JOB_MODE"] == "policy" else ("gemma", alg + "_vision")):
+    for key in () if os.environ["JOB_MODE"] == "policy" else ("gemma", alg + "_vision"):
         for name in objects:
             if name.startswith(key + "/"):
                 filename = name.split("/")[1]

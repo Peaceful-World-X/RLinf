@@ -190,6 +190,17 @@ class OpenPi0Config(Pi0Config):
             )
 
 
+def weighted_action_loss_sum(
+    errors: torch.Tensor, weights: torch.Tensor, action_dim: int
+) -> torch.Tensor:
+    """Compute the local numerator for a globally normalized action-weighted update."""
+    if errors.shape[:2] != weights.shape or not 0 < action_dim <= errors.shape[-1]:
+        raise ValueError(
+            "Expected one weight per action and a valid environment action dimension"
+        )
+    return (errors[..., :action_dim].float().mean(dim=-1) * weights).sum()
+
+
 class OpenPi0ForCFGActionPrediction(BasePolicy, PI0Pytorch):
     """
     Pi0 model for reinforcement learning action prediction.
@@ -371,7 +382,8 @@ class OpenPi0ForCFGActionPrediction(BasePolicy, PI0Pytorch):
         device,
         time=None,
         noise=None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+        action_weights=None,
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
         """Compute flow loss and detached per-sample loss for a language route."""
         images = [img.to(device) for img in images]
         img_masks = [img_mask.to(device) for img_mask in img_masks]
@@ -439,6 +451,11 @@ class OpenPi0ForCFGActionPrediction(BasePolicy, PI0Pytorch):
 
         v_t = self._apply_checkpoint(action_out_proj_func, suffix_out)
         per_element_loss = F.mse_loss(u_t, v_t, reduction="none")
+        if action_weights is not None:
+            numerator = weighted_action_loss_sum(
+                per_element_loss, action_weights, self.config.action_env_dim
+            )
+            return numerator, None
         flow_loss = per_element_loss.mean()
         per_sample_loss = per_element_loss.detach().mean(dim=(-1, -2))
         return flow_loss, per_sample_loss
@@ -484,6 +501,20 @@ class OpenPi0ForCFGActionPrediction(BasePolicy, PI0Pytorch):
             negative_guidance_lang_masks,
             state,
         ) = self._preprocess_observation(observation, train=True)
+
+        if is_sft_mode and "action_weights" in data:
+            return self._compute_flow_losses(
+                images,
+                img_masks,
+                state,
+                actions,
+                lang_tokens,
+                lang_masks,
+                device,
+                time=kwargs.get("time"),
+                noise=kwargs.get("noise"),
+                action_weights=data["action_weights"],
+            )
 
         if "advantage" in data:
             advantage = data["advantage"].to(device)

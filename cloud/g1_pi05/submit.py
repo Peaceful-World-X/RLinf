@@ -92,12 +92,13 @@ def stage_checkout(repo, dest):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("algorithm", choices=["recap", "steam"])
+    p.add_argument("algorithm", choices=["recap", "steam", "grana"])
     p.add_argument("mode", choices=["env-only", "smoke", "train", "policy"])
     p.add_argument("--run-id", required=True, type=identifier)
     p.add_argument(
         "--manifest", type=Path, help="Override the committed assets/manifest.json"
     )
+    p.add_argument("--weight-mode", choices=["s2", "uniform"])
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args()
     if os.getenv("RESUME", "0") not in ("0", "1"):
@@ -125,12 +126,24 @@ def main():
     gpu_type = os.getenv("GPU_TYPE", "a100").lower()
     if n not in (2, 4, 8):
         raise ValueError("GPU_COUNT must be 2, 4, or 8")
+    if a.algorithm == "grana":
+        if a.mode != "policy":
+            raise ValueError("Grana uses precomputed policy weights")
+        env["GRANA_WEIGHT_MODE"] = a.weight_mode or "s2"
+    elif a.weight_mode:
+        raise ValueError("--weight-mode is available for Grana policy")
     if a.mode == "policy":
-        if a.algorithm != "recap":
+        if a.algorithm not in ("recap", "grana"):
             raise ValueError("Prelabelled policy mode requires RECAP")
         if a.manifest is None:
             a.manifest = (
-                Path(__file__).resolve().parent / "assets" / "recap_g1_v4000.json"
+                Path(__file__).resolve().parent
+                / "assets"
+                / (
+                    "grana_g1_s2.json"
+                    if a.algorithm == "grana"
+                    else "recap_g1_v4000.json"
+                )
             )
         release = json.loads(a.manifest.read_text())
         data = release["dataset"]
@@ -180,9 +193,8 @@ def main():
         if a.manifest:
             shutil.copyfile(a.manifest, manifest_path)
         manifest = json.loads(manifest_path.read_text())
-        if (
-            a.mode == "policy"
-            and manifest.get("prelabelled_tag") != "recap_g1_v4000_n10_q30"
+        if a.mode == "policy" and manifest.get("prelabelled_tag") != (
+            "grana_g1_s2_wbc" if a.algorithm == "grana" else "recap_g1_v4000_n10_q30"
         ):
             raise ValueError("Select the verified 20k RECAP release manifest")
         if manifest.get("schema") != 2 or "source" in manifest["objects"]:

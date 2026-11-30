@@ -151,3 +151,22 @@ wait "$left" && wait "$right" && python finalize_labels.py scoring.yaml "$SHARDS
 `advantage_report.json` 给出训练分位数阈值，以及每个来源、分区和轨迹结果的正标签比例。示教源的布尔标签按官方规则设为正，rollout 以训练分位数作判定。留出轨迹使用同一阈值。
 
 正式策略完成后在 100 条留出轨迹上评测。每条抽取开头、中间和末尾最多三个 50 帧动作段。20k 基座使用原任务提示，最终策略使用正优势条件，两者共用观测、噪声和去噪步数。作业将 `holdout-actions.json` 上传到本次 OSS 目录，按来源分别给出 14 个关节、两个夹爪的记录动作 MSE，以及逐轨迹指标。采样均不跨轨迹边界。
+
+## G1 Grana 穿带阶段加权训练
+
+用冻结的 Grana 物理进展头给 S2（右手将扎带尾穿过锁头）打分。从 G1 π0.5 的 20k 检查点继续训练策略。每个 50 步动作块按原始 30 Hz 逐帧读取 `meta/grana_s2.parquet`，只计算 16 个真实动作维度，超出轨迹末尾的步权重为 0。
+
+S2 内的低进展动作降为半权，成功的人为纠正保留全权。S2 外和阶段未知的动作保留全权。本批训练集共有 1,537 条轨迹，其中 192,142 帧为半权、956,580 帧为全权。验证集和测试集各有 192 条轨迹。各来源、分区的权重数量及打分依据见数据包内的 `grana_report.json`。
+
+在已登录 AIStudio 且使用当前发布源码的提交环境中，可以直接启动训练。
+
+```bash
+cd cloud/g1_pi05
+bash submit.sh grana policy --run-id "g1-grana-s2-$(date +%Y%m%d-%H%M%S)"
+```
+
+等权对照使用独立的 run ID 并加 `--weight-mode uniform`。两组均使用 8 张 A100、10,000 次更新、全局 batch 256、单卡 microbatch 2、学习率 1e-5、预热 2,000 步，每 1,000 步保存检查点。加 `--dry-run` 可查看本次提交的源码、数据和资源配置。私有 OSS 配置从 `/input/workspace/.secrets/rlinf-oss.conf` 读取。
+
+`assets/grana_g1_s2.json` 固定训练包、进展模型和基座模型的 OSS 对象及哈希。北京机上的发布包位于 `/mnt/20T-1/sudu/.data/grana_g1_s2_wbc_release_20261130/train.tar`。重建这批数据时，`grana/score.py` 使用原始 LeRobot 数据、已复核的阶段标注和物理进展检查点写入逐帧权重。`grana/package.py` 将四个来源的动作、三路视频、权重、分区和归一化统计写入独立的 tar。`grana/publish.py` 在 OSS 完整回读通过后发布清单。
+
+每次作业将检查点、`loss.csv`、`loss.png` 和 `holdout-actions.json` 写入 `oss://tipalgog/sudu/rlinf-cloud/runs/grana/<run-id>/`。评测在相同的验证轨迹、观测和噪声上比较 20k 基座与新策略，分别统计关节和夹爪误差。`base_20k_s2` 与 `policy_s2` 给出穿带阶段的离线结果。

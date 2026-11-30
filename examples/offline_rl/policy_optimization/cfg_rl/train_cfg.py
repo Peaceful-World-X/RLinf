@@ -43,7 +43,12 @@ def main(cfg) -> None:
 
     # Create actor worker group using FSDPCfgWorker
     actor_placement = component_placement.get_strategy("actor")
-    actor_group = FSDPCfgWorker.create_group(cfg).launch(
+    worker = FSDPCfgWorker
+    if cfg.data.get("weight_mode") in ("s2", "uniform"):
+        from rlinf.workers.sft.fsdp_grana_worker import FSDPGranaWorker
+
+        worker = FSDPGranaWorker
+    actor_group = worker.create_group(cfg).launch(
         cluster, name=cfg.actor.group_name, placement_strategy=actor_placement
     )
 

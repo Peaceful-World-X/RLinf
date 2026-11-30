@@ -7,7 +7,7 @@ if [[ "${RLINF_GIT_COMMIT:?Missing submission commit}" != "$(cat ../../.rlinf-gi
 fi
 source ./init_cfg.sh
 [[ "$RUN_ID" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || exit 2
-[[ "$ALGORITHM" == recap || "$ALGORITHM" == steam ]] || exit 2
+[[ "$ALGORITHM" == recap || "$ALGORITHM" == steam || "$ALGORITHM" == grana ]] || exit 2
 ATTEMPT="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 export ATTEMPT
 RUN_URI="oss://tipalgog/sudu/rlinf-cloud/runs/$ALGORITHM/$RUN_ID"

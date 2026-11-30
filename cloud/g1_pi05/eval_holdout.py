@@ -34,7 +34,7 @@ from rlinf.models.embodiment.openpi_cfg.openpi_cfg_action_model import Observati
 from rlinf.workers.sft.fsdp_cfg_worker import FSDPCfgWorker
 
 
-def held_out_windows(root, model_cfg, horizon):
+def held_out_windows(root, model_cfg, horizon, *, grana=False):
     splits = json.loads((root / "episode_split.json").read_text())["sources"]
     specs = json.loads((root / "datasets.json").read_text())
     setup = get_openpi_config(
@@ -48,7 +48,11 @@ def held_out_windows(root, model_cfg, horizon):
             *data.repack_transforms.inputs,
             *data.data_transforms.inputs,
             transforms.Normalize(data.norm_stats, use_quantiles=data.use_quantile_norm),
-            *FSDPCfgWorker._build_model_transforms(data),
+            *(
+                data.model_transforms.inputs
+                if grana
+                else FSDPCfgWorker._build_model_transforms(data)
+            ),
         ]
     )
     windows = []
@@ -70,6 +74,11 @@ def held_out_windows(root, model_cfg, horizon):
             )
         }
         info = json.loads((path / "meta/info.json").read_text())
+        intervals = (
+            json.loads((path / "meta/grana_s2_intervals.json").read_text())
+            if grana
+            else {}
+        )
         start = 0
         for ep in ids:
             length = metadata[ep]["length"]
@@ -83,7 +92,11 @@ def held_out_windows(root, model_cfg, horizon):
             if actions.shape != (length, 16):
                 raise ValueError(f"Invalid actions in {parquet}")
             last = max(0, length - horizon)
-            for frame in sorted({0, last // 2, last}):
+            anchors = {0, last // 2, last}
+            interval = intervals.get(str(ep))
+            if interval:
+                anchors.add(min(last, max(0, sum(interval) // 2 - horizon // 2)))
+            for frame in sorted(anchors):
                 sample = ds[start + frame]
                 if (int(sample["episode_index"]), int(sample["frame_index"])) != (
                     ep,
@@ -101,7 +114,9 @@ def held_out_windows(root, model_cfg, horizon):
                     k: v.numpy() if isinstance(v, torch.Tensor) else v
                     for k, v in sample.items()
                 }
-                windows.append((path.name, ep, frame, source, encode(sample), target))
+                windows.append(
+                    (path.name, ep, frame, source, encode(sample), target, interval)
+                )
             start += length
         if start != len(ds):
             raise ValueError(f"Unexpected number of held-out rows in {path.name}")
@@ -109,12 +124,15 @@ def held_out_windows(root, model_cfg, horizon):
 
 
 @torch.inference_mode()
-def evaluate(model, windows, horizon):
+def evaluate(model, windows, horizon, *, grana=False, s2_only=False):
     sums = {}
-    for name, ep, frame, source, encoded, target in windows:
-        observation = Observation.from_dict(
-            model.precision_processor(default_collate([encoded]))
-        )
+    for name, ep, frame, source, encoded, target, interval in windows:
+        if s2_only and (
+            not interval or frame >= interval[1] or frame + len(target) <= interval[0]
+        ):
+            continue
+        batch = default_collate([encoded])
+        observation = Observation.from_dict(model.precision_processor(batch))
         # Identical noise for this frame in the base and final checkpoint.
         rng = torch.Generator().manual_seed(4000 + (source << 40) + (ep << 20) + frame)
         noise = torch.randn((1, horizon, model.config.action_dim), generator=rng).to(
@@ -128,12 +146,14 @@ def evaluate(model, windows, horizon):
         if tuple(decoded.shape) != (horizon, 16):
             raise ValueError(f"Unexpected G1 action shape {tuple(decoded.shape)}")
         error = np.square(decoded.numpy()[: len(target)].astype(np.float64) - target)
+        if s2_only:
+            error = error[max(0, interval[0] - frame) : max(0, interval[1] - frame)]
         if not np.isfinite(error).all():
             raise ValueError(f"Nonfinite predicted actions at {name}/{ep}/{frame}")
         rec = sums.setdefault(name, {}).setdefault(ep, [0.0, 0.0, 0, 0])
         rec[0] += error[:, :14].sum()
         rec[1] += error[:, 14:].sum()
-        rec[2] += len(target)
+        rec[2] += len(error)
         rec[3] += 1
     sources = {}
     for name, episodes in sums.items():
@@ -157,10 +177,20 @@ def evaluate(model, windows, horizon):
 
 
 def main(job, step):
-    cfg = OmegaConf.load(job / "configs/policy.yaml").actor.model
+    policy = OmegaConf.load(job / "configs/policy.yaml")
+    cfg = policy.actor.model
+    grana = "weight_mode" in policy.data
+    if grana:
+        # The saved stage config inherits model shape and solver settings via Hydra.
+        import hydra
+
+        with hydra.initialize_config_dir(
+            version_base="1.1", config_dir=str(job / "configs")
+        ):
+            cfg = hydra.compose(config_name="policy").actor.model
     horizon = int(cfg.num_action_chunks)
     OmegaConf.update(cfg, "openpi.action_chunk", horizon, force_add=True)
-    windows = held_out_windows(job / "input", cfg, horizon)
+    windows = held_out_windows(job / "input", cfg, horizon, grana=grana)
     model = get_model(cfg).eval().to("cuda")
     trained_config = model.config
     model.config = dataclasses.replace(trained_config, guidance_type="no_guide")
@@ -170,8 +200,13 @@ def main(job, step):
         "denoising_steps": model.config.num_steps,
         "anchors": "first, middle and last complete action chunk; padded targets excluded",
         "aggregation": "mean per episode in recorded action coordinates",
-        "base_20k": evaluate(model, windows, horizon),
+        "base_20k": evaluate(model, windows, horizon, grana=grana),
     }
+    if grana:
+        result["anchors"] += "; additional insertion-stage midpoint when known"
+        result["base_20k_s2"] = evaluate(
+            model, windows, horizon, grana=True, s2_only=True
+        )
     checkpoint = job / "results/policy/checkpoints" / f"global_step_{step}"
     if (checkpoint / ".complete").read_text().strip() != str(step):
         raise ValueError(f"Incomplete policy checkpoint {step}")
@@ -182,8 +217,13 @@ def main(job, step):
         map_location="cpu",
     )
     model.load_state_dict(weights, strict=True)
-    model.config = trained_config
-    result["policy"] = evaluate(model, windows, horizon)
+    if grana:
+        result["policy_s2"] = evaluate(
+            model, windows, horizon, grana=True, s2_only=True
+        )
+    else:
+        model.config = trained_config
+    result["policy"] = evaluate(model, windows, horizon, grana=grana)
     save_json(job / "holdout-actions.json", result)
 
 

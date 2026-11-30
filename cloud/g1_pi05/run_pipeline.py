@@ -38,17 +38,17 @@ ENTRY = {
     "steam_adv": "advantage_labeling/steam/process/compute_advantages_ensemble.py",
     "policy": "policy_optimization/cfg_rl/train_cfg.py",
 }
-TEMPLATES = dict(
-    returns="recap_compute_returns",
-    recap_value="recap_value_model_sft",
-    steam_value="steam_value_model_sft",
-    recap_adv="recap_compute_advantages",
-    steam_adv="steam_compute_advantages_ensemble",
-    policy="cfg_rl_openpi",
-)
+TEMPLATES = {
+    "returns": "recap_compute_returns",
+    "recap_value": "recap_value_model_sft",
+    "steam_value": "steam_value_model_sft",
+    "recap_adv": "recap_compute_advantages",
+    "steam_adv": "steam_compute_advantages_ensemble",
+    "policy": "cfg_rl_openpi",
+}
 
 
-def input_specs(root, *, prelabelled=False):
+def input_specs(root, *, prelabelled=False, grana=False):
     import numpy as np
     from openpi.shared import normalize
 
@@ -112,17 +112,24 @@ def input_specs(root, *, prelabelled=False):
         if prelabelled:
             partition = split[path.name]
             episodes = item["episodes"]
-            complete = partition["train"] + partition["val"]
+            complete = (
+                partition["train"]
+                + partition["val"]
+                + (partition["test"] if grana else [])
+            )
             if (
                 episodes != partition["train"]
                 or not episodes
                 or sorted(complete) != list(range(meta["total_episodes"]))
             ):
                 raise ValueError(f"{path}: invalid training episode whitelist")
-            if not (
-                path / "meta" / f"advantages_{G1['prelabelled_tag']}.parquet"
-            ).is_file():
-                raise FileNotFoundError(f"{path}: missing precomputed advantages")
+            labels = (
+                "grana_s2.parquet"
+                if grana
+                else f"advantages_{G1['prelabelled_tag']}.parquet"
+            )
+            if not (path / "meta" / labels).is_file():
+                raise FileNotFoundError(path / "meta" / labels)
             spec["episodes"] = episodes
         specs.append(spec)
     if not specs:
@@ -137,7 +144,7 @@ def configure(repo, home, job, alg, smoke, n):
 
         generate(root, G1["cameras"])
     prelabelled = os.environ.get("JOB_MODE") == "policy"
-    data = input_specs(root, prelabelled=prelabelled)
+    data = input_specs(root, prelabelled=prelabelled, grana=alg == "grana")
     if prelabelled:
         from assets_io import sha
 
@@ -182,7 +189,11 @@ def configure(repo, home, job, alg, smoke, n):
     vision = str(home / "models" / (alg + "_vision"))
     for stage in order:
         cfg = yaml.safe_load(
-            (repo / "config" / (TEMPLATES[stage] + ".yaml")).read_text()
+            (
+                repo
+                / "config"
+                / (("grana_g1_s2" if alg == "grana" else TEMPLATES[stage]) + ".yaml")
+            ).read_text()
         )
         cfg["data"]["train_data_paths"] = data
         if "defaults" in cfg and "_self_" not in cfg["defaults"]:
@@ -248,7 +259,9 @@ def configure(repo, home, job, alg, smoke, n):
             runner["logger"].update(
                 log_path=str(job / "results"),
                 experiment_name=stage_name,
-                logger_backends=[],
+                logger_backends=["wandb"]
+                if alg == "grana" and os.getenv("WANDB_MODE") == "online"
+                else [],
             )
             micro = int(
                 os.getenv(
@@ -273,7 +286,13 @@ def configure(repo, home, job, alg, smoke, n):
             )
             model = actor["model"]
             if policy:
-                cfg["data"].update(advantage_tag=tag, num_workers=1 if smoke else 4)
+                cfg["data"]["num_workers"] = 1 if smoke else 4
+                if alg == "grana":
+                    cfg["data"]["weight_mode"] = os.environ.get(
+                        "GRANA_WEIGHT_MODE", "s2"
+                    )
+                else:
+                    cfg["data"]["advantage_tag"] = tag
                 if prelabelled:
                     # Weights in this release are probabilities per source.
                     cfg["data"]["balance_dataset_weights"] = False
@@ -384,6 +403,7 @@ def main():
             "ALGORITHM",
             "RUN_ID",
             "DATA_SHA256",
+            *(("GRANA_WEIGHT_MODE",) if alg == "grana" else ()),
             "POLICY_STEPS",
             "VALUE_STEPS",
             "SAVE_INTERVAL",
@@ -430,11 +450,17 @@ def main():
             store.uri + "/holdout-actions.json",
             "-f",
         )
-        summary.update(
-            source_value_step=4000,
-            advantage_tag=G1["prelabelled_tag"],
-            holdout="holdout-actions.json",
-        )
+        if alg == "grana":
+            summary.update(
+                weight_mode=os.environ["GRANA_WEIGHT_MODE"],
+                holdout="holdout-actions.json",
+            )
+        else:
+            summary.update(
+                source_value_step=4000,
+                advantage_tag=G1["prelabelled_tag"],
+                holdout="holdout-actions.json",
+            )
     save_json(result, summary)
     oss("cp", result, store.uri + "/result.json", "-f")
 
